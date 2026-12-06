@@ -12,8 +12,8 @@ then `ssx3/docs/frontends.md` (the engine API).
   needs more, change `ssx3-engine` in `ssx3-decomp` (a pull request there,
   documented in `frontends.md`), then bump the submodule. Never edit files
   under `ssx3/` in this repository.
-- **The game data.** `ssx3/` needs `python3 tools/setup.py` (run in
-  `ssx3/`) before anything builds: it makes `orig/` and `generated/` (ee,
+- **The game data.** Run `cargo setup` in `ssx3/` before building the
+  game: it makes `orig/` and `generated/` (ee,
   iop, vu) from the disc image. Run it again after bumping the
   submodule.
 - **One heavy process at a time, machine-wide** (a build, a test run, a game
@@ -22,7 +22,7 @@ then `ssx3/docs/frontends.md` (the engine API).
   it. Wrap long commands in `caffeinate -s`. Limit build jobs (`-j 4`, as
   `build.sh` does).
 - **Bumping the submodule.** Pin a commit on `ssx3-decomp`'s `main`; run
-  `python3 tools/setup.py` in `ssx3/` again, build, and smoke-test the
+  `cargo setup` in `ssx3/` again, build, and smoke-test the
   browser (below): a race for a minute or more, all guest threads switching,
   no crash. The game's own gate (race replay RAM) runs in `ssx3-decomp`.
 - **Versions.** This repository has its own `Cargo.lock`: `wgpu` must
@@ -38,7 +38,7 @@ then `ssx3/docs/frontends.md` (the engine API).
 CI (`.github/workflows/ci.yml`) runs, without the game: `npm ci`, then
 `npx oxlint --deny-warnings www` and `npx oxfmt --check www` (format with
 `npm run fmt`); `rustfmt --check` on the crates; and clippy of the VU helper
-for wasm32 against stub generated code (`ssx3/tools/setup.py --stubs-only`).
+for wasm32 without generated game code.
 The front end itself needs the game: build it locally.
 
 `sh build.sh`, then `python3 serve.py` and open `http://localhost:8000` in a
@@ -49,7 +49,7 @@ resumes).
 
 ## Bumping the submodule
 
-Move `ssx3/` to a commit on `ssx3-decomp`'s `main`, run `python3 tools/setup.py`
+Move `ssx3/` to a commit on `ssx3-decomp`'s `main`, run `cargo setup`
 in `ssx3/`, `sh build.sh`, and smoke-test as above. The replay that proves the
 game runs exactly is `ssx3-decomp`'s gate (its `AGENTS.md`); the browser runs
 the same code. A crash after a bump is most likely a deeper call chain than the

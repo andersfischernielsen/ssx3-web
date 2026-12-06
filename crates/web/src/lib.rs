@@ -33,12 +33,11 @@ static TALC: talc::wasm::WasmDynamicTalc = talc::wasm::new_wasm_dynamic_allocato
 
 /// The settings: what the page passes (`SSX3_*` keys, e.g. from the URL
 /// query), else the default, except the ones that would change the
-/// original image: no anisotropic filtering, the 4:3 box.
+/// original image: no anisotropic filtering.
 fn settings(page: std::collections::HashMap<String, String>) -> impl ssx3_engine::Settings {
     move |key: &str| match page.get(key) {
         Some(v) => Some(v.clone()),
         None if key == "SSX3_ANISO" => Some("1".into()),
-        None if key == "SSX3_ASPECT" => Some("4:3".into()),
         None => None,
     }
 }
@@ -296,8 +295,11 @@ mod vu_pool {
 /// The largest box of aspect `a` (width / height) in `w` x `h`.
 fn fit(w: u32, h: u32, a: f32) -> (f32, f32) {
     let (w, h) = (w as f32, h as f32);
-    let (bw, bh) = if w / h > a { (h * a, h) } else { (w, w / a) };
-    (bw.floor().max(64.0), bh.floor().max(64.0))
+    if w / h > a {
+        (h * a, h)
+    } else {
+        (w, w / a)
+    }
 }
 
 /// Draws the renderer's image (an sRGB view) to the canvas.
@@ -335,6 +337,7 @@ pub struct Game {
     queue: wgpu::Queue,
     surface: wgpu::Surface<'static>,
     config: wgpu::SurfaceConfiguration,
+    aspect: Option<f32>,
     view_format: wgpu::TextureFormat,
     pipeline: wgpu::RenderPipeline,
     sampler: wgpu::Sampler,
@@ -368,6 +371,11 @@ pub async fn start(
     settings: JsValue,
 ) -> Result<Game, JsValue> {
     let page = page_settings(&settings);
+    let aspect = match page.get("SSX3_ASPECT").map(String::as_str) {
+        None | Some("4:3") => Some(4.0 / 3.0),
+        Some("16:9") => Some(16.0 / 9.0),
+        _ => None,
+    };
     let mark_on = page.get("SSX3_PRESENT_MARKER").is_some_and(|v| v != "0");
     let store_size = page
         .get("SSX3_VU_STORE_MB")
@@ -463,7 +471,7 @@ pub async fn start(
         vu::set_store(Box::new(vu_pool::PoolStore(p.clone())));
         vu::set_offload(Box::new(move |jobs| p.start(jobs)), helpers as usize);
     }
-    engine.set_surface_size(w, h);
+    set_engine_surface_size(&mut engine, w, h, aspect);
     Ok(Game {
         engine,
         gfx,
@@ -471,6 +479,7 @@ pub async fn start(
         queue: ctx.queue.clone(),
         surface,
         config,
+        aspect,
         view_format,
         pipeline,
         sampler,
@@ -489,6 +498,15 @@ pub async fn start(
     })
 }
 
+// SSX3_ASPECT is a browser setting now that the engine follows the given size.
+fn set_engine_surface_size(engine: &mut Engine, w: u32, h: u32, aspect: Option<f32>) {
+    let (w, h) = aspect.map_or((w, h), |a| {
+        let (w, h) = fit(w, h, a);
+        (w.round().max(1.0) as u32, h.round().max(1.0) as u32)
+    });
+    engine.set_surface_size(w, h);
+}
+
 #[wasm_bindgen]
 impl Game {
     /// The buffer to hand to the VU helper workers.
@@ -505,7 +523,7 @@ impl Game {
         self.config.width = w;
         self.config.height = h;
         self.surface.configure(&self.device, &self.config);
-        self.engine.set_surface_size(w, h);
+        set_engine_surface_size(&mut self.engine, w, h, self.aspect);
     }
 
     /// Run one game frame with pad 1's buttons (libpad bits, pressed = 1).
@@ -625,6 +643,7 @@ impl Game {
             // The image at its own aspect, as large as fits, centred.
             let (cw, ch) = (self.config.width as f32, self.config.height as f32);
             let (w, h) = fit(self.config.width, self.config.height, iw as f32 / ih as f32);
+            let (w, h) = (w.floor().max(64.0), h.floor().max(64.0));
             pass.set_viewport(
                 ((cw - w) / 2.0).floor(),
                 ((ch - h) / 2.0).floor(),

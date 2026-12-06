@@ -1,8 +1,7 @@
 #!/bin/sh
 # Build the browser version into www/pkg and www/pkg-vu (serve www/:
-# serve.py). Needs the game set up in the submodule (cd ssx3 && python3
-# tools/setup.py) and wasm-bindgen-cli matching the wasm-bindgen in
-# Cargo.lock.
+# serve.py). Run `cargo setup` in ssx3/ first. Needs wasm-bindgen-cli
+# matching the wasm-bindgen in Cargo.lock.
 set -e
 cd "$(dirname "$0")"
 # Deep guest call chains (all guest threads nest on one stack): 32 MiB.

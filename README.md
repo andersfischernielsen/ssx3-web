@@ -16,7 +16,7 @@ from your disc image and is never committed. Then:
 ```sh
 git clone --recursive git@github.com:andersfischernielsen/ssx3-web.git
 cd ssx3-web/ssx3
-python3 tools/setup.py --iso /path/to/"SSX 3 (USA).iso"   # orig/, generated/ (ee, iop, vu)
+cargo setup --iso /path/to/"SSX 3 (USA).iso"   # orig/, generated/ (ee, iop, vu)
 cd ..
 cargo install wasm-bindgen-cli --version 0.2.129 --locked   # once; must match Cargo.lock
 sh build.sh && python3 serve.py   # http://localhost:8000, choose the ISO in the page
@@ -28,8 +28,9 @@ Safari 26+. Then choose the `SSX 3 (USA)` ISO.
 Rust stable with the `wasm32-unknown-unknown` target
 (`rustup target add wasm32-unknown-unknown`) is needed.
 
-To update the game: bump the submodule (`git -C ssx3 pull`, commit the new
-pointer), then run `python3 tools/setup.py` in `ssx3/` again. Before committing the bump, smoke-test the browser
+To update the game, fetch and check out upstream `main` in the submodule
+(`git -C ssx3 fetch origin main` and `git -C ssx3 switch --detach FETCH_HEAD`),
+then run `cargo setup` in `ssx3/` again. Before committing the new pointer, smoke-test the browser
 (`AGENTS.md`, "Checking a change").
 
 | Path | What it is |
@@ -233,7 +234,7 @@ VU offload path (encode, run, decode).
 CI lints and formats the page and workers with
 [oxlint and oxfmt](https://oxc.rs/) (`npm ci`, `npm run lint`,
 `npm run fmt:check`; `npm run fmt` formats), checks the Rust formatting, and
-check-builds the VU helper for wasm32 against stub generated code. The front
+check-builds the VU helper for wasm32 without generated game code. The front
 end needs the generated game, so it is built locally (`sh build.sh`).
 
 ## No game material
